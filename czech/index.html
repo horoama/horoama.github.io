@@ -49,6 +49,9 @@ button{min-height:44px}
 .tabs{position:sticky;top:0;z-index:20;background:var(--bg);padding:10px 0 8px;display:flex;gap:8px;flex-wrap:wrap}
 .tab{flex:1;min-width:104px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 8px;font-weight:700;font-size:14.5px;cursor:pointer;min-height:40px}
 .tab[aria-selected="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+.course-link{display:block;margin:12px 0 2px;padding:12px 16px;border:1.5px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);text-decoration:none;font-weight:700}
+.course-link:hover{border-color:var(--blue)}
+.course-link small{display:block;color:var(--muted);font-size:13px;font-weight:500}
 @media (prefers-color-scheme: dark){ .tab[aria-selected="true"]{background:var(--red);border-color:var(--red)} }
 
 /* toolbar */
@@ -182,6 +185,8 @@ footer{margin-top:52px;border-top:1px solid var(--line);padding-top:18px;color:v
     </div>
   </header>
   <p class="photo-credit">Photo: Prague, Charles Bridge — <a href="https://yourperfecttravel.co.uk/hotels/view_hotel/775" target="_blank" rel="noopener">Your Perfect Travel</a></p>
+
+  <a class="course-link" href="grammar/">旅のチェコ語文法 →<small>全20章の解説と練習問題、暗記カードで文法を学ぶ</small></a>
 
   <nav class="tabs" role="tablist" aria-label="表示切替">
     <button class="tab" role="tab" id="tab-book" aria-selected="true" data-view="book">フレーズ帳</button>
