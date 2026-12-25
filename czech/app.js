@@ -10,13 +10,15 @@ const GN={m:'男性',f:'女性',n:'中性'};
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 
 // 画面の状態 (S)、解答中の問題 (A)、学習記録 (P: 問題id → [1正解/0不正解/null取消, 時刻])
-let S={noun:'kava',cs:3,letter:0,si:0,sr:null,sg:0,verb:{},per:0,mode:0,adj:0,adjn:0,place:0,cnt:0,num:2,tv:'cekat',tp:0,tt:0,tg:0,lv:2,it:0,g:0,rev:null,rev2:0,pl:0,pa:0,co:0,cl:1,ow:7,od:0,mo:11,da:24,deck:'mix',queue:null,flip:false}, A={};
-let P=store.get('cz-progress')||{};
+let S={noun:'kava',cs:3,letter:0,si:0,sr:null,sg:0,verb:{},per:0,mode:0,adj:0,adjn:0,place:0,cnt:0,num:2,tv:'cekat',tp:0,tt:0,tg:0,lv:2,it:0,g:0,rev:null,rev2:0,pl:0,pa:0,co:0,cl:1,ow:7,od:0,mo:11,da:24,dk:'scene',dg:'rule',pc:'all',dc:'all',dr:'core',queue:null,flip:false,q:'',fav:false,frm:false,shown:40}, A={};
+let P=store.get('cz-progress')||{}, F=store.get('cz-favs')||{};
 
 /* 読み上げ */
 const voice=()=>window.speechSynthesis?.getVoices().find(v=>/^cs/i.test(v.lang));
 window.speechSynthesis?.getVoices();
-function word(t){const g=gloss(t),b=$('#word');if(!g.length){b.hidden=true;return}
+const phraseWords=e=>(e.words||[]).map(w=>[w.cz,w.ja,[w.base&&w.base!==w.cz?'原形 '+w.base:'',w.form].filter(Boolean).join('・')]);
+const info=t=>{const e=ENTRY_BY_CZ.get(plainCz(t));if(e?.words)return phraseWords(e);const g=gloss(t);return e&&g.every(x=>!x[1])?[[e.cs,e.ja,'']]:g};
+function word(t){const g=info(t),b=$('#word');if(!g.length){b.hidden=true;return}
   b.innerHTML=`<button class="plain" data-act="shut" aria-label="閉じる">閉じる</button><p lang="cs">${esc(t)}</p><dl>${g.map(([w,m,n])=>`<div><dt lang="cs">${esc(w)}</dt><dd>${esc(m)}<i>${esc(n)}</i></dd></div>`).join('')}</dl>${voice()?'':'<p class="mute2">この端末にはチェコ語の音声がないため、読み上げは出ません。端末の設定で追加できます。</p>'}`;b.hidden=false}
 function say(t,el){
   word(t);if(!window.speechSynthesis)return;
@@ -27,19 +29,8 @@ function say(t,el){
   el?.classList.add('on');u.onend=u.onerror=()=>el?.classList.remove('on');speechSynthesis.speak(u);
 }
 
-/* 学習記録の保存。サインイン中は端末間で共有する */
-let doc=null,busy=false,again=false;
-const merge=o=>{for(const k in o||{})if(Array.isArray(o[k])&&(!P[k]||o[k][1]>P[k][1]))P[k]=o[k].slice()};
-async function push(){
-  if(!doc)return; if(busy){again=true;return} busy=true;
-  try{const s=await doc.get();if(!s.metadata?.fromCache){if(s.exists)merge(s.data().p);await doc.set({p:P});store.set('cz-progress',P)}}catch{}
-  busy=false;if(again){again=false;push()}
-}
-const mark=(id,v)=>{P[id]=[v,Date.now()];store.set('cz-progress',P);push()};
-async function connect(){
-  try{const c=window.claude;if(!c?.use)return;const [db,user]=await Promise.all([c.use('db'),c.use('user')]);if(!db||!user)return;
-    const id=await user.id();if(!id)return;doc=db.doc(`data/users/${id}/progress`);await push();stats()}catch{}
-}
+/* 学習記録とお気に入り。このブラウザの中に保存する */
+const mark=(id,v)=>{for(const k of [].concat(id))P[k]=[v,Date.now()];store.set('cz-progress',P)};
 const ids=c=>CH[c].q.map((_,i)=>`${c+1}-${i+1}`), all=()=>CH.flatMap((_,c)=>ids(c)), right=l=>l.filter(i=>P[i]?.[0]===1).length, wrong=()=>all().filter(i=>P[i]?.[0]===0);
 
 /* 部品 */
@@ -128,23 +119,42 @@ polite(){
   return `${ctl('ほしいもの（4格）',chips('it',ORDER.map((x,i)=>[i,`<span lang="cs">${x[0]}</span> ${x[1]}`]),S.it))}${ctl('言い方',chips('lv',[[0,'手短に'],[1,'ふつう'],[2,'ていねい'],[3,'とてもていねい']],S.lv))}
   ${S.lv>1?ctl(S.lv===2?'あなた（話し手）の性':'相手の性',chips('g',[[0,'男性'],[1,'女性']],S.g)):''}<p class="res">${cz(L[S.lv])}</p><p>${J[S.lv]}</p>${gl(L[S.lv],1)}`;
 }};
-// 暗記カード: P['k-束-番号']=[段階0〜4, 時刻]
-const DAY=[0,1,3,7,21], kid=(d,i)=>`k-${d}-${i}`;
-const due=(d,i)=>{const r=P[kid(d,i)];return !r||!r[0]||Date.now()-r[1]>=DAY[r[0]]*864e5};
-const pool=d=>(d==='mix'?TRIP:[d]).flatMap(k=>DECKS[k][1].map((_,i)=>k+'-'+i)), one=c=>{const [d,i]=c.split('-');return [d,+i]};
-const deal=(d,every)=>pool(d).filter(c=>every||due(...one(c))).map(c=>[Math.random(),c]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).slice(0,d==='mix'?20:99);
-const left=d=>pool(d).filter(c=>due(...one(c))).length, known=d=>pool(d).filter(c=>P['k-'+c]?.[0]>0).length;
-W.deck=()=>{const d=S.deck=S.deck==='mix'||DECKS[S.deck]?S.deck:'mix',gram=GRAM.includes(d);S.queue||=deal(d);
-  const names=l=>l.map(k=>[k,`${k==='mix'?'まぜて20枚':DECKS[k][0]} <small>${left(k)}</small>`]);
-  const top=ctl('旅行会話（数字は今日の残り）',chips('deck',names(['mix',...TRIP]),d))+ctl('文法',chips('deck',names(GRAM),d));
-  const opt=`${gram?'':ctl('出し方',chips('rev2',[[0,'日本語 → チェコ語'],[1,'チェコ語 → 日本語']],S.rev2))}`;
-  const n=pool(d).length;let mid;
-  if(!S.queue.length)mid=`<div class="flash"><p class="res">${left(d)?'ひと区切りです':'今日の分は終わりです'}</p><p>${n}枚中 ${known(d)}枚を覚えました。</p></div><div class="row">${left(d)?'<button class="go" data-act="more">続けて次の束へ</button>':''}<button class="chip" data-act="again">覚えたカードも、もう一度</button></div>`;
-  else{const [k,i]=one(S.queue[0]),[q,a,note,kana]=DECKS[k][1][i],plain=k==='rule'||k==='prep',back=!gram&&S.rev2===1,A2=plain?esc(a):cz(a),kn=(kana?`<p class="mute">${kana}</p>`:'')+(plain?'':gl(a,1));
-    mid=`<p class="mute">残り ${S.queue.length}枚・覚えた ${known(d)} / ${n}枚</p><div class="flash">${back?`<p class="res ans">${A2}</p>${S.flip?`<p class="res">${md(q)}</p>${kn}<p>${md(note)}</p>`:''}`:`<p class="res">${md(q)}</p>${S.flip?`<p class="res ans">${A2}</p>${kn}<p>${md(note)}</p>`:''}`}</div>
-  <div class="row">${S.flip?'<button class="go" id="known" data-act="known">覚えた</button><button class="chip" id="notyet" data-act="notyet">まだ</button>':'<button class="go" id="flip" data-act="flip">答えを見る</button>'}</div>`}
-  const list=d==='mix'?'':`<details class="all"><summary>この束の一覧（${n}枚）</summary><div><table><tbody>${DECKS[d][1].map(([q,a,,k])=>`<tr><td>${md(q)}</td><td>${d==='rule'||d==='prep'?a:cz(a)}${k?`<br><span class="mute">${k}</span>`:''}</td></tr>`).join('')}</tbody></table></div></details>`;
-  return mid+opt+top+list};
+// カード練習: 語彙 (ENTRIES) と文法の束 (DECKS) を同じ間隔で出す。記録は [段階0〜4, 時刻]
+const DAY=[0,1,3,7,21], rec=keys=>keys.reduce((a,k)=>P[k]&&(!a||P[k][1]>a[1])?P[k]:a,null);
+const level=keys=>rec(keys)?.[0]||0, due=keys=>{const l=level(keys);return !l||Date.now()-rec(keys)[1]>=DAY[l]*864e5};
+const keysOf=c=>ENTRY.get(c)?.keys||[c];
+const pool=()=>S.dk==='gram'?DECKS[S.dg][1].map((_,i)=>`k-${S.dg}-${i}`):ENTRIES.filter(e=>(S.dc==='all'||e.cat===S.dc)&&(S.dr==='all'||(S.dr==='fav'?F[e.id]:e.core))).map(e=>e.id);
+const deal=every=>pool().filter(c=>every||due(keysOf(c))).map(c=>[level(keysOf(c))?0:1,Math.random(),c]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]).slice(0,20);
+const face=c=>{const e=ENTRY.get(c);if(e)return {q:esc(e.ja),a:e.show||e.cs,kana:e.kana,note:e.note,extra:words(e)+forms(e)};
+  const [,d,i]=c.split('-'),[q,a,note,kana]=DECKS[d][1][i];return {q:md(q),a,kana,note,plain:d==='rule'||d==='prep',extra:d==='rule'||d==='prep'?'':gl(a,1)}};
+W.deck=()=>{S.queue||=deal();const gram=S.dk==='gram',all=pool(),n=all.length,left=all.filter(c=>due(keysOf(c))).length,known=all.filter(c=>level(keysOf(c))>0).length;
+  const pick=`<div class="pick">${ctl('種類',chips('dk',[['scene','単語・フレーズ'],['gram','文法']],S.dk))}${gram?ctl('文法の束',chips('dg',GRAM.map(k=>[k,DECKS[k][0]]),S.dg)):ctl('場面',chips('dc',[['all','すべて'],...PB_CATS.map(c=>[c.id,c.label])],S.dc))+ctl('範囲',chips('dr',[['core','まず覚える'],['all','全部'],['fav','お気に入り']],S.dr))+ctl('出し方',chips('rev2',[[0,'日本語 → チェコ語'],[1,'チェコ語 → 日本語']],S.rev2))}</div>`;
+  let mid;
+  if(!n)mid=`<div class="flash"><p>この範囲にはカードがありません。${S.dr==='fav'?'フレーズの ☆ を押すと、ここに入ります。':''}</p></div>`;
+  else if(!S.queue.length)mid=`<div class="flash"><p class="res">${left?'ひと区切りです':'今日の分は終わりです'}</p><p>${n}枚中 ${known}枚を覚えました。</p></div><div class="row">${left?'<button class="go" data-act="more">続けて次の20枚へ</button>':''}<button class="chip" data-act="again">覚えたカードも、もう一度</button></div>`;
+  else{const f=face(S.queue[0]),back=!gram&&S.rev2===1,A2=`<p class="res ans">${f.plain?esc(f.a):cz(f.a)}</p>`,kn=f.kana?`<p class="kana">${f.kana}</p>`:'',q=`<p class="res">${f.q}</p>`;
+    mid=`<p class="mute">この回の残り ${S.queue.length}枚・覚えた ${known} / ${n}枚</p><div class="flash">${back?A2+(S.flip?q:''):q+(S.flip?A2:'')}${S.flip?`${kn}${f.note?`<p>${md(f.note)}</p>`:''}${f.extra}`:''}</div>
+  <div class="row two">${S.flip?'<button class="chip" id="notyet" data-act="notyet">まだ</button><button class="go" id="known" data-act="known">覚えた</button>':'<button class="go" id="flip" data-act="flip">答えを見る</button>'}</div>`}
+  const list=gram?`<details class="all"><summary>この束の一覧（${n}枚）</summary><div><table><tbody>${DECKS[S.dg][1].map(([q,a,,k])=>`<tr><td>${md(q)}</td><td>${S.dg==='rule'||S.dg==='prep'?a:cz(a)}${k?`<br><span class="mute">${k}</span>`:''}</td></tr>`).join('')}</tbody></table></div></details>`:`<p><a href="#phrases${S.dc==='all'?'':'/'+S.dc}">この場面のフレーズを一覧で見る</a></p>`;
+  return `<div class="tool">${mid}</div>${pick}${list}`};
+
+/* フレーズ帳 */
+const words=e=>e.words?`<span class="gl">${phraseWords(e).map(([w,m,n])=>`<span><b lang="cs">${esc(w)}</b> ${esc(m)}${n?`<i>${esc(n)}</i>`:''}</span>`).join('')}</span>`:'';
+const formTable=f=>{const cols=Object.keys(f).filter(k=>Array.isArray(f[k])),cell=v=>v?cz(v):'—';
+  const row=(h,v)=>`<tr><th>${h}</th>${v.map(x=>`<td>${cell(x)}</td>`).join('')}</tr>`,head=h=>`<thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead>`;
+  if(f['単数']||f['複数'])return head(['格',...cols])+`<tbody>${CASES.map((c,i)=>row(`<a href="#ch${CASE_CH[i]+1}">${c.n}格</a> ${c.ja}`,cols.map(k=>f[k][i]))).join('')}</tbody>`;
+  if(f['現在'])return head(['主語','<a href="#ch4">現在形</a>'])+`<tbody>${PERSONS.map((p,i)=>row(`<span lang="cs">${p[0]}</span>`,[f['現在'][i]])).join('')}${Object.keys(f).filter(k=>typeof f[k]==='string').map(k=>row(k==='過去'?'<a href="#ch10">過去</a>':k,[f[k]])).join('')}</tbody>`;
+  return head(['<a href="#ch5">性</a>',...cols])+`<tbody>${Object.values(GN).map((g,i)=>row(g,cols.map(k=>f[k][i]))).join('')}</tbody>`};
+const forms=e=>e.forms?`<details class="forms"><summary>変化形</summary><div><table>${formTable(e.forms)}</table></div></details>`:'';
+const phrase=e=>`<li data-e="${esc(e.id)}"><div class="ph"><div>${cz(e.show||e.cs)}<span class="kana">${esc(e.kana)}</span><span>${esc(e.ja)}</span></div><button class="star" data-act="fav" aria-pressed="${!!F[e.id]}" aria-label="お気に入り">${F[e.id]?'★':'☆'}</button></div>${words(e)}${e.note?`<span class="mute">${md(e.note)}</span>`:''}${forms(e)}${level(e.keys)?`<span class="lv">カードで覚えた（${level(e.keys)} / 4）</span>`:''}</li>`;
+const found=()=>{const q=S.q.trim().toLowerCase(),b=q.normalize('NFD').replace(/[\u0300-\u036f]/g,''),latin=/^[ -~]+$/.test(q);
+  return ENTRIES.filter(e=>{if(S.pc!=='all'&&e.cat!==S.pc||S.fav&&!F[e.id]||S.frm&&!e.forms)return false;if(!q)return true;
+    const h=(e.cs+' '+e.ja+' '+e.kana+' '+(e.note||'')+' '+(e.words||[]).map(w=>w.cz+' '+w.ja+' '+(w.base||'')).join(' ')).toLowerCase();
+    return h.includes(q)||latin&&h.normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(b)})};
+W.phrases=()=>{const l=found(),cut=l.slice(0,S.shown);let last='',h='';
+  const start=(t,n)=>`<h3>${t} <small class="mute">${n}件</small></h3>`;
+  for(const e of cut){const k=e.cat+(e.core?'1':'0');if(k!==last){if(last)h+='</ul>';const same=l.filter(x=>x.cat===e.cat&&x.core===e.core).length;h+=start((S.pc==='all'?CAT[e.cat]+'：':'')+(e.core?'まず覚える':'もっと使う'),same)+'<ul class="ex">';last=k}h+=phrase(e)}
+  return `${h?h+'</ul>':'<p class="note">条件に合うフレーズがありません。検索の言葉か場面を変えてください。</p>'}${l.length>cut.length?`<p><button class="go" data-act="page">続きを見る（あと${l.length-cut.length}件）</button></p>`:''}`};
 const U=['','jedna','dva','tři','čtyři','pět','šest','sedm','osm','devět','deset','jedenáct','dvanáct','třináct','čtrnáct','patnáct','šestnáct','sedmnáct','osmnáct','devatenáct'],T=['','','dvacet','třicet','čtyřicet','padesát','šedesát','sedmdesát','osmdesát','devadesát'];
 function numText(n,g){
   if(n===1)return {m:'jeden',f:'jedna',n:'jedno'}[g]; if(n===2)return g==='m'?'dva':'dvě';
@@ -184,18 +194,40 @@ const vocab=c=>{const t=[];const walk=o=>{if(typeof o==='string')t.push(inCz(o))
   const m=new Map();t.join(' ').split(/[^A-Za-zÀ-ž]+/).forEach(w=>{const k=w.toLowerCase();if(LEX[k]&&!m.has(k))m.set(k,gloss(w)[0])});return [...m.values()].sort((a,b)=>same(a[0],b[0]))};
 const vocabBox=c=>{const v=vocab(c);return `<details class="all"><summary>この章に出てくる単語（${v.length}語）</summary><div><table><thead><tr><th>語</th><th>意味</th><th>形・種類</th></tr></thead><tbody>${v.map(([w,m,n])=>`<tr><td>${cz(w)}</td><td>${esc(m)}</td><td class="mute">${esc(n)}</td></tr>`).join('')}</tbody></table></div></details>`};
 let view='';
+const chLink=i=>`<a href="#ch${i+1}">第${i+1}章 ${CH[i].t}</a>`;
+const chList=(a,z)=>`<ol class="list">${CH.slice(a,z).map((c,j)=>{const i=a+j;return `<li><a href="#ch${i+1}"><i>${i+1}</i><span><b>${c.t}</b><small>${c.s}</small></span><small data-st="${i}"></small></a></li>`}).join('')}</ol>`;
+const sub=k=>`<div class="sub" role="navigation" aria-label="文法の中">${[['grammar','章の一覧'],['table','早見表'],['memo','覚え方'],['sounds','発音']].map(([h,l])=>`<a href="#${h}" ${h===k?'aria-current="page"':''}>${l}</a>`).join('')}</div>`;
+const search=`<form class="find" data-find><input type="search" id="q" aria-label="フレーズを検索" placeholder="日本語・チェコ語・カタカナで検索" autocomplete="off"><button class="go">検索</button></form>`;
+const nextCh=()=>{const i=CH.findIndex((_,c)=>right(ids(c))<CH[c].q.length*.7);return i<0?CH.length-1:i};
 const V={
-home(){return `<section class="hero"><div class="wrap"><h1>旅のチェコ語文法</h1><p>チェコ語は、名詞の語尾が「てにをは」の代わりをします。格と名詞を選んで、語尾が変わる様子を見てください。看板をタップすると読み上げます。</p><div class="row start"><a class="go" href="#cards">暗記カード（旅行会話・文法）</a><a class="go alt" href="#ch1">第1章から読む</a><a class="chip" href="../" style="display:inline-grid;place-items:center;color:inherit;text-decoration:none">フレーズ帳へ</a></div><div data-w="home">${W.machine()}</div></div></section>
-  <section class="wrap chap"><h2>全${CH.length}章</h2><p>点線のついたチェコ語は、タップすると音と単語ごとの意味が出ます。カタカナは目安です。</p><div id="prog"></div>${[['基礎編：旅行までにここだけ',0,11],['発展編：文を長く、会話を広く',11,CH.length]].map(([h,a,z])=>`<h3>${h}</h3><ol class="list">${CH.slice(a,z).map((c,j)=>{const i=a+j;return `<li><a href="#ch${i+1}"><i>${i+1}</i><span><b>${c.t}</b><small>${c.s}</small></span><small data-st="${i}"></small></a></li>`}).join('')}</ol>`).join('')}<p class="mute">発展編の項目は、Duolingo チェコ語コースの Tips（<a href="https://duome.eu/tips/en/cs" style="color:inherit">duome.eu</a>）を参考に選びました。説明と例文はこの教材で書いたものです。</p></section>`},
+home(){const n=nextCh(),began=Object.values(P).some(x=>x[0]!==null),core=ENTRIES.filter(e=>e.core),d=core.filter(e=>level(e.keys)&&due(e.keys)).length,k=core.filter(e=>level(e.keys)).length,w=wrong().length;
+  return `<section class="photo"><div class="wrap"><div class="sign"><div><h1>旅のチェコ語</h1><small>使う場面からフレーズを引き、しくみは文法で確かめる</small></div></div></div></section>
+  <div class="wrap chap">${search}
+  <h2>${began?'続きから':'はじめる'}</h2><ul class="list today">
+   <li><a href="#ch${n+1}"><i>${n+1}</i><span><b>${CH[n].t}</b><small>文法 第${n+1}章・${CH[n].s}</small></span><small data-st="${n}"></small></a></li>
+   <li><a href="#cards"><i>${d||20}</i><span><b>${d?'今日おさらいするカード':'まず覚えるカード'}</b><small>${k?`${core.length}枚中 ${k}枚を覚えました`:`旅行でよく使う${core.length}枚から20枚ずつ`}</small></span></a></li>
+   ${w?`<li><a href="#review"><i>${w}</i><span><b>間違えた問題</b><small>もう一度解いて直す</small></span></a></li>`:''}</ul>
+  <h2>場面から探す</h2><ul class="list scenes">${SCENES.map(c=>`<li><a href="#phrases/${c.id}"><span><b>${c.label}</b><small>${ENTRIES.filter(e=>e.cat===c.id&&e.core).slice(0,2).map(e=>`<span lang="cs">${esc(e.show||e.cs)}</span>`).join('　')||ENTRIES.filter(e=>e.cat===c.id).slice(0,2).map(e=>`<span lang="cs">${esc(e.cs)}</span>`).join('　')}</small></span><small>${ENTRIES.filter(e=>e.cat===c.id).length}</small></a></li>`).join('')}</ul>
+  <p>品詞から探す：${KINDS.map(c=>`<a href="#phrases/${c.id}">${c.label}</a>`).join('　')}</p>
+  <h2>文法を学ぶ</h2><p>チェコ語は、名詞の語尾が「てにをは」の代わりをします。ここがわかると、フレーズの単語を入れ替えて使えます。</p><p><a class="go" href="#grammar">全${CH.length}章を見る</a></p></div>`},
+phrases(){const c=S.pc,ch=c==='all'?[]:chaptersOf(c);
+  return `<article class="wrap chap"><h1>${c==='all'?'フレーズ':CAT[c]}</h1><p>チェコ語をタップすると、読み上げと単語の意味が出ます。</p>${search}
+  <div class="row scenes-row">${[['all','すべて'],...PB_CATS.map(x=>[x.id,x.label])].map(([k,l])=>`<a class="chip" href="#phrases${k==='all'?'':'/'+k}" ${k===c?'aria-current="page"':''}>${l}</a>`).join('')}</div>
+  <div class="row tight"><button class="chip" data-act="onlyfav" aria-pressed="${S.fav}">★ お気に入りだけ</button><button class="chip" data-act="onlyfrm" aria-pressed="${S.frm}">変化形つきだけ</button>${c==='all'?'':`<a class="go" href="#cards/${c}">この場面をカードで練習</a>`}</div>
+  ${ch.length?`<p class="note">この場面で役立つ文法：${ch.map(chLink).join('、')}</p>`:''}<div id="plist">${W.phrases()}</div></article>`},
+grammar(){return `<section class="hero"><div class="wrap">${sub('grammar')}<h1>文法</h1><p>格と名詞を選んで、語尾が変わる様子を見てください。看板をタップすると読み上げます。</p><div data-w="home">${W.machine()}</div></div></section>
+  <section class="wrap chap"><div id="prog"></div><h2>基礎編：旅行までにここだけ</h2>${chList(0,11)}<h2>発展編：文を長く、会話を広く</h2>${chList(11,CH.length)}<p class="mute">発展編の項目は、Duolingo チェコ語コースの Tips（<a href="https://duome.eu/tips/en/cs">duome.eu</a>）を参考に選びました。説明と例文はこの教材で書いたものです。</p></section>`},
+sounds(){return `<article class="wrap chap">${sub('sounds')}<h1>発音</h1><p>アクセントは常に最初の音節にあります。長音符（á é í ó ú ů ý）は音を伸ばす合図です。くわしい説明と練習は${chLink(0)}にあります。</p><h3>文字を選んで聞く</h3><div class="tool" data-w="letters">${W.letters()}</div><h3>読みがなの約束</h3><p>フレーズの読みがなは、余分な母音を足さずに書いています。</p><div class="scroll"><table><tbody>${PB_SOUNDS.map(([c,t])=>`<tr><th lang="cs">${c}</th><td>${t}</td></tr>`).join('')}</tbody></table></div></article>`},
 ch(c){const x=CH[c];if(S.on!==c){S.on=c;const m=x.b.find(b=>b.w==='machine');if(m)S.cs=m.c}
-  return `<article class="wrap chap"><header><div class="num"><div><b>${c+1}</b></div></div><div><h1>${x.t}</h1><p>${x.s}</p></div></header><div class="row">${[['tricky','ややこしいところ'],['memo','覚え方'],['vocab','単語の意味'],['quiz','基本問題'],['quiz2','応用問題']].map(([i,l])=>`<button class="chip" data-act="jump" data-v="${i}">${l}</button>`).join('')}</div><p><button class="plain" data-act="gloss" id="glt">${glt()}</button></p>${x.b.map(block).join('')}
+  return `<article class="wrap chap">${sub('')}<div class="strip">${CH.map((y,i)=>`<a href="#ch${i+1}" aria-label="第${i+1}章 ${y.t}" ${i===c?'aria-current="page"':''}>${i+1}</a>`).join('')}</div><header><div class="num"><div><b>${c+1}</b></div></div><div><h1>${x.t}</h1><p>${x.s}</p></div></header><div class="row">${[['tricky','ややこしいところ'],['memo','覚え方'],['vocab','単語の意味'],['use','使えるフレーズ'],['quiz','基本問題'],['quiz2','応用問題']].map(([i,l])=>`<button class="chip" data-act="jump" data-v="${i}">${l}</button>`).join('')}</div><p><button class="plain" data-act="gloss" id="glt">${glt()}</button></p>${x.b.map(block).join('')}
   <h3 id="tricky">ややこしいところ</h3><p>つまずきやすい点をまとめました。見出しをタップすると開きます。</p>${x.d.map(([t,b],i)=>`<details ${i?'':'open'}><summary>${t}</summary><div>${b.map(block).join('')}</div></details>`).join('')}
   ${memo(x.m)}
   <h3 id="vocab">単語の意味</h3><p>変化した形のまま引けます。チェコ語のアルファベット順です。</p>${vocabBox(x)}
+  <h3 id="use">この文法が出てくるフレーズ</h3>${LINKS[c].length>1?`<ul class="ex">${LINKS[c].slice(1).map(t=>phrase(ENTRY_BY_CZ.get(plainCz(t)))).join('')}</ul>`:''}<p><a href="#phrases/${LINKS[c][0]}">「${CAT[LINKS[c][0]]}」のフレーズを見る</a></p>
   <h3 id="quiz">基本問題</h3><p class="mute" data-st="${c}"></p>${ids(c).slice(0,x.base).map(card).join('')}
-  <h3 id="quiz2">応用問題</h3>${ids(c).slice(x.base).map(card).join('')}<div class="next">${c<CH.length-1?`<a class="go" href="#ch${c+2}">次は「${CH[c+1].t}」</a>`:'<a class="go" href="#review">復習へ</a>'}<a href="#home" style="color:inherit">目次へ戻る</a></div></article>`},
-cards(){return `<article class="wrap chap"><h1>暗記カード</h1><p>答えを思い出してからめくってください。「覚えた」カードは1日、3日、7日、21日と間隔をあけて戻ってきます。「まだ」のカードは、すぐにもう一度出ます。</p><div class="tool" data-w="deck">${W.deck()}</div></article>`},
-memo(){return `<article class="wrap chap"><h1>覚え方</h1><p>格の見分け方、忘れにくい練習の仕方をまとめました。章ごとの法則は、下の一覧から引けます。</p>
+  <h3 id="quiz2">応用問題</h3>${ids(c).slice(x.base).map(card).join('')}<div class="next">${c<CH.length-1?`<a class="go" href="#ch${c+2}">次は「${CH[c+1].t}」</a>`:'<a class="go" href="#review">復習へ</a>'}<a href="#grammar">章の一覧へ戻る</a></div></article>`},
+cards(){return `<article class="wrap chap"><h1>カード</h1><p>答えを思い出してからめくってください。「覚えた」カードは1日、3日、7日、21日と間隔をあけて戻ってきます。「まだ」のカードは、この回にもう一度出ます。</p><div data-w="deck">${W.deck()}</div></article>`},
+memo(){return `<article class="wrap chap">${sub('memo')}<h1>覚え方</h1><p>格の見分け方、忘れにくい練習の仕方をまとめました。章ごとの法則は、下の一覧から引けます。</p>
   <p><a class="go" href="#cards">暗記カードを開く</a></p>
   <h3>7つの格は「質問」で覚える</h3><p>チェコの学校では、格を番号と質問の組で習います。短い合いことばに名詞をつけると、正しい形を思い出しやすくなります。</p>
   ${block({tb:[['格','チェコ語の質問','合いことば','意味'],...CASEQ.map(c=>[c[0],`{${c[1]}}`,`<span lang="cs">${c[2]}</span>`,c[3]])]})}
@@ -205,14 +237,15 @@ memo(){return `<article class="wrap chap"><h1>覚え方</h1><p>格の見分け�
   <h3>忘れにくい練習の仕方</h3><ul class="pts"><li><b>読む前に思い出す。</b>見て確かめるより、答えを隠して思い出すほうが記憶に残ります。</li><li><b>間隔をあける。</b>1日に30分より、数日に分けて10分ずつ。暗記カードはこの間隔に合わせています。</li><li><b>単語ではなく、かたまりで。</b>${cz('hotel')} だけでなく ${cz('do hotelu')}、${cz('v hotelu')} と前置詞ごと覚えます。</li><li><b>声に出す。</b>語尾の違いは、目より耳と口のほうが早く慣れます。</li><li><b>旅行までに時間がないなら。</b>第3章、第6章、第7章と、カードの「旅の一言」を先にどうぞ。</li></ul>
   <h3>章ごとの法則</h3>${CH.map((c,i)=>`<details><summary>${i+1}. ${c.t}</summary><div><dl class="memo">${memo(c.m).split('<dl class="memo">')[1]}</div></details>`).join('')}</article>`},
 table(){const keys=['hotel','kamarad','caj','kava','rest','pivo','letiste','nadr'];
-  return `<article class="wrap chap"><h1>早見表</h1><h3>7つの格と語尾（単数）</h3><p>複数の変化は、第12章の「複数の格の全体」にまとめています。</p><div class="scroll ref"><table><thead><tr><th>格</th>${keys.map(k=>`<th class="${NOUNS[k].g}">${GN[NOUNS[k].g]}<br>${NOUNS[k].ja}</th>`).join('')}</tr></thead><tbody>${CASES.map((c,i)=>`<tr><th>${c.n} ${c.ja}</th>${keys.map(k=>`<td>${cz(NOUNS[k].f[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  return `<article class="wrap chap">${sub('table')}<h1>早見表</h1><h3>7つの格と語尾（単数）</h3><p>複数の変化は、第12章の「複数の格の全体」にまとめています。</p><div class="scroll ref"><table><thead><tr><th>格</th>${keys.map(k=>`<th class="${NOUNS[k].g}">${GN[NOUNS[k].g]}<br>${NOUNS[k].ja}</th>`).join('')}</tr></thead><tbody>${CASES.map((c,i)=>`<tr><th>${c.n} ${c.ja}</th>${keys.map(k=>`<td>${cz(NOUNS[k].f[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
   <h3>前置詞と格</h3><div class="scroll"><table><thead><tr><th>格</th><th>前置詞</th></tr></thead><tbody>${[['2格','{do} 〜へ、{z} 〜から、{od} 〜から、{bez} 〜なしで、{u} 〜のそばで、{vedle} 〜の隣に'],['3格','{k} 〜の方へ'],['4格','{na} 〜へ・〜を求めて、{pro} 〜のために、{za} 〜後に'],['6格','{v} 〜の中で、{na} 〜の上で・〜で、{o} 〜について'],['7格','{s} 〜と一緒に、{před} 〜の前で']].map(r=>`<tr><th>${r[0]}</th><td>${md(r[1])}</td></tr>`).join('')}</tbody></table></div>
   <h3>旅で使う動詞の現在形</h3><div class="scroll ref"><table><thead><tr><th>不定形</th>${PERSONS.map(p=>`<th lang="cs">${p[0]}</th>`).join('')}</tr></thead><tbody>${['byt','mit','chtit','moct','jit','jet','mluvit','cekat'].map(k=>`<tr><th>${cz(VERBS[k].inf)}</th>${VERBS[k].f.map(f=>`<td>${cz(f)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  ${[['読みつきの動詞の表',PB_VERBS],['読みつきの名詞の表（単数 / 複数）',PB_NOUNS]].map(([t,l])=>`<h3>${t}</h3>${l.map(g=>`<details><summary><span lang="cs">${g.cz}</span> ${g.mean}</summary><div><table><tbody>${g.rows.map(([a,b,k])=>`<tr><th>${a}</th><td>${cz(b)}</td><td class="mute">${k}</td></tr>`).join('')}</tbody></table></div></details>`).join('')}`).join('')}
   <h3>数</h3><ul class="ex">${[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,30,40,50,60,70,80,90,100,200,300].map(n=>`<li><b>${n}</b>　${cz(n<3?['jeden / jedna / jedno','dva / dvě'][n-1]:numText(n,'f'))}</li>`).join('')}</ul></article>`},
 review(){if(!S.rev)S.rev=wrong();
   return `<article class="wrap chap"><h1>復習</h1><p>間違えた問題がここに集まります。正解すると、次に開いたときには消えます。</p><div class="next" style="margin:16px 0"><button class="go" data-act="mix">全章から10問</button><button class="plain" data-act="wrongs">間違えた問題だけ</button></div>
   ${S.rev.length?S.rev.map(card).join(''):'<p class="note">いま、間違えたままの問題はありません。「全章から10問」で腕試しができます。</p>'}
-  <h3>学習記録</h3><div id="prog"></div><div id="rst"><button class="plain" data-act="ask">記録を消す</button></div></article>`}
+  <h3>学習記録</h3><div id="prog"></div><p>記録とお気に入りは、このブラウザの中だけに保存されます。</p><div id="rst"><button class="plain" data-act="ask">記録を消す</button></div></article>`}
 };
 function stats(){
   document.querySelectorAll('[data-st]').forEach(e=>{const l=ids(+e.dataset.st);e.textContent=`${right(l)} / ${l.length}問`});
@@ -220,24 +253,37 @@ function stats(){
 }
 function draw(){
   app.innerHTML=/^ch\d/.test(view)?V.ch(+view.slice(2)-1):V[view]();
-  $('#nav').innerHTML=[['home','目次'],['cards','カード'],...CH.map((c,i)=>['ch'+(i+1),i+1,c.t]),['memo','覚え方'],['table','早見表'],['review','復習']].map(([h,l,t])=>`<a href="#${h}" ${t?`aria-label="第${l}章 ${t}"`:''} ${h===view?'aria-current="page"':''}>${l}</a>`).join('');
-  const n=$('nav'),cur=$('nav [aria-current]');if(cur)n.scrollLeft=cur.offsetLeft-n.clientWidth/2+30;stats();
+  const tab=/^ch\d|^(table|memo|sounds)$/.test(view)?'grammar':view;
+  $('#nav').innerHTML=[['home','ホーム'],['phrases','フレーズ'],['grammar','文法'],['cards','カード'],['review','復習']].map(([h,l])=>`<a href="#${h}" ${h===tab?'aria-current="page"':''}>${l}</a>`).join('');
+  document.body.dataset.view=view;
+  document.title=(view==='home'?'':(/^ch/.test(view)?CH[view.slice(2)-1].t:view==='phrases'&&S.pc!=='all'?CAT[S.pc]:$('h1').textContent)+'｜')+'旅のチェコ語';
+  document.querySelectorAll('.strip,.scenes-row').forEach(n=>{const c=n.querySelector('[aria-current]');if(c&&n.scrollWidth>n.clientWidth)n.scrollLeft=c.offsetLeft-n.offsetLeft-n.clientWidth/2+30});
+  if($('#q'))$('#q').value=S.q;stats();
 }
-function route(){let h=location.hash.slice(1);const m=h.match(/^ch(\d+)$/);if(!(m&&CH[m[1]-1]||['cards','memo','table','review'].includes(h)))h='home';
-  if(h===view)return;const first=!view;view=h;if(!first){if(h==='review'){S.rev=null}else if(h==='home')S.on=null;else if(h==='cards'){S.queue=null;S.flip=false}A={}}draw();if(!first)scrollTo(0,0)}
+let at='';
+function route(){let h=decodeURIComponent(location.hash.slice(1)),[p,arg]=h.split('/');const m=p.match(/^ch(\d+)$/);
+  if(!(m&&CH[m[1]-1]||['phrases','grammar','sounds','cards','memo','table','review'].includes(p)))p='home',h='home';
+  if(h===at)return;const first=!at,from=view;at=h;view=p;S.shown=40;
+  if(p==='phrases'){S.pc=CAT[arg]?arg:'all';if(from!=='phrases'){S.fav=S.frm=false;if(from!=='home')S.q=''}}
+  if(p==='cards'&&CAT[arg]){S.dk='scene';S.dc=arg;if(!ENTRIES.some(e=>e.cat===arg&&e.core))S.dr='all';S.queue=null}
+  if(!first){if(p==='review')S.rev=null;else if(p==='cards'){S.queue=null;S.flip=false}else if(p==='home'){S.on=null;S.q=''}A={}}
+  draw();if(!first&&!(p==='phrases'&&from==='phrases'))scrollTo(0,0)}
 function widget(el){const w=el.closest('[data-w]');if(!w)return;const k=w.dataset.w,id=document.activeElement?.id;
-  if(k==='home')w.innerHTML=W.machine();else if(k==='deck')w.innerHTML=W.deck();else{const b=CH[+view.slice(2)-1].b[k];w.innerHTML=W[b.w](b)}
+  if(k==='home')w.innerHTML=W.machine();else if(k==='deck')w.innerHTML=W.deck();else if(k==='letters')w.innerHTML=W.letters();else{const b=CH[+view.slice(2)-1].b[k];w.innerHTML=W[b.w](b)}
   if(id)document.getElementById(id)?.focus({preventScroll:true})}
 
+const list=()=>{S.shown=40;$('#plist').innerHTML=W.phrases()};
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.say)return say(d.say,b);
-  if(d.set){const v=/^\d+$/.test(d.v)?+d.v:d.v;if(d.set.startsWith('verb:'))S.verb[d.set.slice(5)]=v;else S[d.set]=v;if(d.set==='rev2')S.flip=false;if(d.set==='deck'){S.queue=null;S.flip=false}return widget(b)}
+  if(d.set){const v=/^\d+$/.test(d.v)?+d.v:d.v;if(d.set.startsWith('verb:'))S.verb[d.set.slice(5)]=v;else S[d.set]=v;if(d.set==='rev2')S.flip=false;if(['dk','dc','dr','dg'].includes(d.set)){S.queue=null;S.flip=false}return widget(b)}
   if(!d.act)return;
   const id=b.closest('[data-q]')?.dataset.q,a=id&&(A[id]||={});
   ({shut(){$('#word').hidden=true},gloss(){store.set('cz-nogl',document.documentElement.classList.toggle('nogl'));b.textContent=glt()},
-    flip(){S.flip=true;widget(b);$('#known').focus({preventScroll:true})},known(){const c=S.queue.shift(),k='k-'+c,l=P[k]?.[0]||0;if(due(...one(c)))mark(k,Math.min(l+1,4));S.flip=false;widget(b);$('#flip')?.focus({preventScroll:true})},
-    notyet(){const c=S.queue.shift();S.queue.push(c);mark('k-'+c,0);S.flip=false;widget(b);$('#flip')?.focus({preventScroll:true})},again(){S.queue=deal(S.deck,true);S.flip=false;widget(b)},more(){S.queue=null;S.flip=false;widget(b)},
+    flip(){S.flip=true;widget(b);$('#known').focus({preventScroll:true})},known(){const c=S.queue.shift(),k=keysOf(c);if(due(k))mark(k,Math.min(level(k)+1,4));S.flip=false;widget(b);$('#flip')?.focus({preventScroll:true})},
+    notyet(){const c=S.queue.shift();S.queue.push(c);mark(keysOf(c),0);S.flip=false;widget(b);$('#flip')?.focus({preventScroll:true})},again(){S.queue=deal(true);S.flip=false;widget(b)},more(){S.queue=null;S.flip=false;widget(b)},
+    fav(){const e=b.closest('[data-e]').dataset.e;if(F[e])delete F[e];else F[e]=1;store.set('cz-favs',F);b.setAttribute('aria-pressed',!!F[e]);b.textContent=F[e]?'★':'☆'},
+    onlyfav(){S.fav=!S.fav;b.setAttribute('aria-pressed',S.fav);list()},onlyfrm(){S.frm=!S.frm;b.setAttribute('aria-pressed',S.frm);list()},page(){S.shown+=40;$('#plist').innerHTML=W.phrases()},
     jump(){document.getElementById(d.v).scrollIntoView()},sort(){S.sr=d.v;if(d.v===SORT[S.si][1])S.sg++;widget(b)},sortn(){S.si++;S.sr=null;widget(b)},sort0(){S.si=S.sg=0;S.sr=null;widget(b)},
     pick(){finish(id,+d.v,+d.v===0)},
     key(){const i=b.closest('form').querySelector('input'),s=i.selectionStart??i.value.length,n=i.selectionEnd??s;i.value=i.value.slice(0,s)+d.v+i.value.slice(n);i.focus();i.setSelectionRange(s+1,s+1);a.v=i.value},
@@ -248,17 +294,17 @@ document.addEventListener('click',e=>{
     wrongs(){S.rev=null;A={};draw()},
     ask(){$('#rst').innerHTML='<p>解答と暗記カードの記録をすべて消しますか？元に戻せません。</p><button class="go" data-act="reset">消す</button><button class="plain" data-act="keep">やめる</button>'},
     keep(){draw()},
-    reset(){const t=Date.now();for(const k in P)P[k]=[null,t];store.set('cz-progress',P);push();S.rev=null;A={};draw()}
+    reset(){const t=Date.now();for(const k in P)P[k]=[null,t];store.set('cz-progress',P);S.rev=null;A={};draw()}
   })[d.act]?.();
 });
-document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.closest('[data-q]')?.dataset.q;if(!id)return;const v=e.target.querySelector('input').value,q=getQ(id);if(!v.trim())return;
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.matches('[data-find]')){S.q=$('#q').value;if(view==='phrases'){list();$('#q').blur()}else location.hash='#phrases';return}
+  const id=e.target.closest('[data-q]')?.dataset.q;if(!id)return;const v=e.target.querySelector('input').value,q=getQ(id);if(!v.trim())return;
   const ok=q[2].some(x=>norm(x)===norm(v)),loose=!ok&&q[2].some(x=>bare(x)===bare(v));finish(id,v,ok||loose,loose)});
 document.addEventListener('input',e=>{const i=e.target;
+  if(i.id==='q'){S.q=i.value;if(view==='phrases')list();return}
   if(i.id==='num'){S.num=+i.value;const [,g,ja,f]=COUNT[S.cnt],n=S.num,st=n===1?0:n<5?1:2;$('#numv').textContent=n;$('#cout').innerHTML=countOut(n,numText(n,g)+' '+f[st],ja,f,st);document.querySelectorAll('[data-set=num]').forEach(c=>c.setAttribute('aria-pressed',+c.dataset.v===n))}
   else{const id=i.closest('[data-q]')?.dataset.q;if(id)(A[id]||={}).v=i.value}});
 addEventListener('hashchange',()=>{$('#word').hidden=true;route()});
 addEventListener('keydown',e=>{if(e.key==='Escape')$('#word').hidden=true});
-let up=false;const start=d=>{if(up)return;up=true;if(d?.S){S={...S,...d.S};A=d.A||{};if(S.queue?.some(c=>typeof c!=='string'))S.queue=null}route();connect()};
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,A}));
-if(hot?.ready)hot.ready(start);else start(hot?.data);
+route();
 }
