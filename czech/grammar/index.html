@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>旅のチェコ語文法</title>
+<meta name="description" content="旅行者・初学者向けのチェコ語文法教材。全20章の解説と練習問題、旅行会話と文法の暗記カードつき。">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15120f);--ink:light-dark(#1b1714,#f3ede4);--soft:light-dark(#655c54,#b9aea2);--line:light-dark(#d9d2ca,#40382f);--wall:light-dark(#f4c553,#4a350a);--wallink:light-dark(#1b1714,#fff3d6);--red:#b3131c;--blue:#12448c;
+--redt:light-dark(#a8101a,#ff8f8a);--bluet:light-dark(#12448c,#93bdff);--ocht:light-dark(#7a5000,#f0c25a);--tint:light-dark(#fdf3d9,#2a2214);--ok:light-dark(#12448c,#93bdff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--bluet);outline-offset:2px}
+h1,h2,h3{line-height:1.2;margin:0;text-wrap:balance}h1{font-size:clamp(32px,5vw,46px)}h2{font-size:27px}h3{font-size:21px;margin:44px 0 10px}
+p{margin:10px 0;max-width:42em}
+[lang=cs]{font-family:"Barlow Semi Condensed","Arial Narrow",sans-serif;font-weight:600;font-size:1.08em}
+.wrap{max-width:1080px;margin:auto;padding-inline:max(16px,4vw)}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+nav div{display:flex;gap:4px;width:max-content;margin:auto;padding:4px 12px}
+nav a{min-width:44px;height:44px;padding:0 10px;display:grid;place-items:center;color:inherit;text-decoration:none;border-radius:6px;font-weight:700;font-size:15px;flex:none}
+nav a[aria-current]{background:var(--red);color:#fff}
+.hero{background:var(--wall);color:var(--wallink);padding-block:36px 48px}.hero>.wrap>p{margin:10px 0 24px}
+/* 街路表示板 */
+.sign{background:var(--red);color:#fff;border-radius:10px;padding:7px;box-shadow:0 5px 0 #6f0a10}
+.sign>div{border:3px solid #fff;border-radius:6px;padding:22px 20px 14px;text-align:center}
+.sign .big{display:block;width:100%;background:none;border:0;color:#fff;font-size:clamp(31px,6.4vw,60px);line-height:1.15;font-weight:700;overflow-wrap:anywhere;padding:4px 0}
+.sign mark{background:#fff;color:var(--red);border-radius:5px;padding:0 .12em;margin:0 .03em}
+.sign small{display:block;font-size:16px;margin-top:10px;font-weight:500}
+.plates{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:stretch}
+.num{background:var(--blue);color:#fff;border-radius:10px;padding:6px;box-shadow:0 5px 0 #0a2a59;width:clamp(84px,17vw,150px)}
+.num>div{border:3px solid #fff;border-radius:6px;height:100%;display:grid;place-content:center;text-align:center;font-weight:700;font-size:14px;line-height:1.35}
+.num b{font:700 clamp(44px,8vw,78px)/1 "Barlow Semi Condensed",sans-serif;display:block}
+.ctl{margin-top:16px}.ctl>span{display:block;font-size:14px;font-weight:700;margin:10px 0 5px}
+.row{display:flex;flex-wrap:wrap;gap:7px}
+.chip{min-height:44px;padding:4px 13px;border:1.5px solid currentColor;border-radius:7px;background:transparent;line-height:1.25}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.chip:disabled{opacity:.4;cursor:default}
+.hero .chip[aria-pressed=true]{background:var(--wallink);border-color:var(--wallink);color:var(--wall)}
+.tool{background:var(--tint);border-radius:12px;padding:16px;margin:14px 0}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));column-gap:36px;list-style:none;padding:0;margin:18px 0 0}
+.list a{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none;height:100%}
+.list i{font:700 34px/1 "Barlow Semi Condensed",sans-serif;color:var(--redt)}.list b{display:block;font-size:18px;line-height:1.35}.list small,.mute{color:var(--soft);font-size:14px}
+.list a:hover b{text-decoration:underline}
+.cz{background:none;border:0;padding:0 1px;display:inline;text-align:inherit;border-bottom:1.5px dotted var(--redt);line-height:1.4}
+.cz:hover,.cz.on{background:var(--tint);color:var(--redt)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;margin:12px 0}th,td{text-align:start;padding:9px 12px 9px 0;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.5}th{font-size:14px;border-bottom:2px solid var(--ink)}
+.ex{list-style:none;padding:0;margin:12px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:0 32px}
+.ex li{border-bottom:1px solid var(--line);padding:10px 0;line-height:1.5}.ex .cz{font-size:21px}.ex span{display:block}
+.note{background:var(--tint);padding:14px 16px;border-radius:8px;max-width:none}
+.pts{padding-left:1.3em}.pts li{margin:6px 0}
+.chap{padding-block:34px 60px}.chap header{display:flex;gap:18px;align-items:center;margin-bottom:18px}.chap header .num{width:84px;flex:none;font-size:0}.chap header .num b{font-size:46px;padding:8px 0}.chap header p{margin:4px 0 0;color:var(--soft)}
+.m{color:var(--bluet)}.f{color:var(--redt)}.n{color:var(--ocht)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:7px}.grid .chip{font-size:22px;padding:4px}
+.res{font-size:clamp(25px,4.6vw,38px);line-height:1.3;margin:14px 0 2px;font-weight:700}.res .cz{font-weight:700}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}.steps div{border-top:5px solid var(--line);padding-top:6px;line-height:1.35;font-size:14px}.steps div.on{border-color:var(--red);font-weight:700}
+input[type=range]{width:100%;height:44px;accent-color:var(--red)}
+.q{border-top:1px solid var(--line);padding:20px 0}.q h4{margin:0 0 12px;font-size:17px;font-weight:700;line-height:1.6}
+.q input{width:min(100%,320px);height:48px;border:1.5px solid var(--soft);border-radius:7px;background:var(--bg);padding:0 12px;font-size:20px}
+.keys{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0}.keys button{min-width:44px;height:44px;border:1px solid var(--line);border-radius:6px;background:var(--tint);font-size:19px}
+.slot{min-height:56px;border-bottom:2px solid var(--ink);display:flex;flex-wrap:wrap;gap:7px;padding-bottom:6px;margin-bottom:12px;align-items:end}
+.go{min-height:46px;padding:0 20px;background:var(--red);color:#fff;border:0;border-radius:7px;font-weight:700;text-decoration:none;display:inline-grid;place-items:center}.go:disabled{opacity:.45;cursor:default}
+.plain{background:none;border:0;text-decoration:underline;min-height:44px;padding:0 8px}
+.fb{margin-top:12px;padding:12px 14px;border-radius:8px;background:var(--tint)}.fb b{font-size:17px}.fb.y b{color:var(--ok)}.fb.x b{color:var(--redt)}.fb p{margin:2px 0}
+.chip.right{background:var(--blue);border-color:var(--blue);color:#fff;opacity:1}.chip.wrong{border-color:var(--redt);color:var(--redt);text-decoration:line-through;opacity:1}
+.next{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px;align-items:center}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;max-width:440px}.bar i{display:block;height:100%;background:var(--red)}
+#word{position:fixed;left:0;right:0;bottom:0;max-width:760px;max-height:46vh;overflow:auto;margin:auto;background:var(--ink);color:var(--bg);padding:14px max(18px,env(safe-area-inset-right,0px)) 18px;border-radius:12px 12px 0 0;z-index:9;line-height:1.45}#word[hidden]{display:none}
+#word>.plain{float:right}#word p{margin:4px 0 8px;font-size:22px}#word .mute2{font-size:14px;margin:10px 0 0}#word dl{margin:0}#word dl div{display:grid;grid-template-columns:minmax(80px,8.5em) 1fr;gap:12px;padding:7px 0;border-top:1px solid color-mix(in srgb,var(--bg) 25%,transparent)}#word dd{margin:0}#word dt{overflow-wrap:anywhere}#word i{font-size:14px}
+.gl{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:5px;font-size:14px;line-height:1.45;color:var(--soft);font-weight:400}.ex .gl{display:flex}.gl>span{display:inline-block}.gl b,.fb .gl b{color:var(--ink);font-weight:600;font-size:inherit}i{font-style:normal}.gl i,#word i{display:block;opacity:.85}.gl i{font-size:13px}
+.hero .gl{color:inherit;margin-top:14px}.hero .gl b{color:inherit}.flash .gl{justify-content:center;margin-top:10px}.tool .gl{margin-top:8px}
+.nogl .ex .gl,.nogl td .gl{display:none}
+@media(max-width:600px){.plates{gap:8px}.sign>div{padding:16px 8px 10px}table{font-size:15px}td,th{padding-right:8px}.ref td,.ref th{font-size:14px;white-space:nowrap}}
+details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:14px 0;font-weight:700;font-size:18px;line-height:1.45}summary::marker{color:var(--redt)}details>div{padding-bottom:18px}
+.memo{margin:12px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}.memo>div{background:var(--tint);border-radius:10px;padding:14px 16px}.memo dt{font-weight:700;font-size:18px;line-height:1.4}.memo dd{margin:0}.memo p{margin:6px 0 0}.memo td,.memo th{padding-right:6px;font-size:13px}
+.flash{background:var(--bg);border-radius:10px;padding:18px;margin:12px 0;min-height:190px;display:grid;align-content:center;text-align:center;justify-items:center}.flash p{margin:4px 0}.flash .res{font-size:25px}.flash .ans{font-size:34px;color:var(--redt)}
+.start{margin-bottom:24px}.go.alt{background:var(--blue)}.chip small{opacity:.75;margin-left:3px}.all{margin-top:18px}.tool .all td{width:50%}
+.days .chip{font-size:16px}
+</style></head><body>
+<nav aria-label="章"><div id="nav"></div></nav><main id="app"></main><div id="word" role="status" hidden></div>
+<script src="content.js"></script><script src="extra.js"></script><script src="memo.js"></script><script src="cards.js"></script><script src="more.js"></script><script src="words.js"></script><script src="app.js"></script></body></html>
